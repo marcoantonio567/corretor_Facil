@@ -281,7 +281,7 @@ async function sendRep(id,m){let r;try{r=await api('POST',`imoveis/${id}/denunci
 
 /* ---------- navegação ---------- */
 function toast(m){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=m;el.className='show';clearTimeout(toast.t);toast.t=setTimeout(()=>{el.className=''},2600)}
-$('#tabbar').innerHTML=`<a href="#imoveis" data-tab="imoveis">${ic('search',26)}<span>Imóveis</span></a><a href="#corretores" data-tab="corretores">${ic('users',26)}<span>Corretores</span></a><a href="#anunciar" data-tab="anunciar" class="plus"><span class="pi">${ic('plus',26)}</span><span>Anunciar</span></a><button type="button" class="teste">${ic('spark',26)}<span>Botão teste</span></button>`;
+$('#tabbar').innerHTML=`<a href="#imoveis" data-tab="imoveis">${ic('search',26)}<span>Imóveis</span></a><a href="#corretores" data-tab="corretores">${ic('users',26)}<span>Corretores</span></a><a href="#anunciar" data-tab="anunciar" class="plus"><span class="pi">${ic('plus',26)}</span><span>Anunciar</span></a>`;
 function route(){
  closeSheet();const h=location.hash.slice(1)||'imoveis';let m;document.body.classList.remove('focus');
  if(h!=='anunciar'&&wz.done)wz={i:0,d:{}};

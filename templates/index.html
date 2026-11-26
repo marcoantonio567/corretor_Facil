@@ -9,12 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'style.css' %}">
-<style>.tabbar{grid-template-columns:repeat(4,minmax(0,1fr))}
-.tabbar .teste{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;font:inherit;font-size:14px;font-weight:700;color:var(--mute);background:none;border:0;border-radius:14px;cursor:pointer}
-@media(min-width:900px){.tabbar .teste{flex-direction:row;min-height:46px;padding:0 14px;font-size:16px;gap:8px;border:2px solid var(--line)}}
+<style>.tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}
 .menu{display:grid;gap:14px;margin:4px 0 12px}.mg h3{font-size:16px;margin:0 0 8px;color:var(--mute)}
 .mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:10px 4px;border:2px solid var(--line);border-radius:16px;background:var(--card);font-weight:700;font-size:14px;text-align:center;line-height:1.15;color:var(--ink)}
+.tile{min-width:0;overflow-wrap:anywhere}
+@media(max-width:520px){.mrow:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}.mrow:has(>:nth-child(4)) .tile{flex-direction:row;min-height:60px;gap:10px;font-size:15px}}
 .tile svg{color:var(--brand2)}.tile.on{border-color:var(--brand);background:var(--soft)}
 @media(min-width:900px){.menu{grid-template-columns:3fr 4fr;gap:24px}}
 .warn{display:flex;gap:12px;align-items:flex-start;background:#fff4d6;border:2px solid #f0c24b;border-radius:16px;padding:14px;margin:0 0 16px;font-size:16px;color:#4a3800}.warn svg{color:#b7791f}

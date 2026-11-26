@@ -7,3 +7,6 @@ media/
 privado/
 staticfiles/
 conta_teste.txt
+
+.vercel
+.env*

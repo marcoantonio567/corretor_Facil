@@ -83,12 +83,25 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Na Vercel cada requisição pode cair numa máquina nova: não reaproveita conexão
 # (use a URL do "pooler" do Supabase, porta 6543).
 NA_VERCEL = bool(os.environ.get("VERCEL"))
+
+
+def _url_banco():
+    """DATABASE_URL, ou POSTGRES_URL criada pela integração Supabase da Vercel.
+    Tira da URL parâmetros que o psycopg não entende (ex.: supa=base-pooler.x)."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+    url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
+    if not url.startswith("postgres"):
+        return url
+    p = urlsplit(url)
+    q = [(k, v) for k, v in parse_qsl(p.query) if k in ("sslmode", "connect_timeout", "application_name")]
+    return urlunsplit((p.scheme, p.netloc, p.path, urlencode(q), ""))
+
+
+_URL_BANCO = _url_banco()
 DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=0 if NA_VERCEL else 600,
-        ssl_require=bool(os.environ.get("DATABASE_URL", "").startswith("postgres")),
-    )
+    "default": dj_database_url.parse(_URL_BANCO, conn_max_age=0 if NA_VERCEL else 600, ssl_require=True)
+    if _URL_BANCO
+    else dj_database_url.parse(f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
 }
 if NA_VERCEL:
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
@@ -126,8 +139,15 @@ STORAGES = {
 
 # Arquivos no Supabase Storage (obrigatório na Vercel, que apaga o que é salvo em disco).
 # Bucket "fotos" público para as fotos dos imóveis; bucket "carteirinhas" privado.
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
-if SUPABASE_URL and os.environ.get("SUPABASE_S3_ACCESS_KEY_ID"):
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or "").rstrip("/")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY and not os.environ.get("SUPABASE_S3_ACCESS_KEY_ID"):
+    _sb = {"url": SUPABASE_URL, "key": SUPABASE_SERVICE_ROLE_KEY}
+    STORAGES["default"] = {"BACKEND": "imoveis.storage_supabase.SupabaseStorage",
+                           "OPTIONS": {**_sb, "bucket": "fotos", "public": True}}
+    STORAGES["privado"] = {"BACKEND": "imoveis.storage_supabase.SupabaseStorage",
+                           "OPTIONS": {**_sb, "bucket": "carteirinhas", "public": False}}
+elif SUPABASE_URL and os.environ.get("SUPABASE_S3_ACCESS_KEY_ID"):
     _s3 = {
         "endpoint_url": f"{SUPABASE_URL}/storage/v1/s3",
         "region_name": os.environ.get("SUPABASE_S3_REGION", "sa-east-1"),

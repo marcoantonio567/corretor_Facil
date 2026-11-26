@@ -6,9 +6,11 @@ from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.db.models import Q
 from django.db.models.signals import post_delete
+from django.utils import timezone
 from django.dispatch import receiver
 
-MAX_FOTOS = 5
+MAX_FOTOS = 8
+DIAS_VALIDADE = 30  # o corretor renova o anúncio a cada 30 dias; senão ele sai do ar
 DENUNCIAS_PARA_SAIR = 3
 
 UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
@@ -105,6 +107,7 @@ class Imovel(models.Model):
     # Só o servidor mexe nesse contador (ao registrar uma denúncia).
     denuncias = models.PositiveIntegerField(default=0, editable=False)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    renovado_em = models.DateTimeField("Renovado em", default=timezone.now, db_index=True)
 
     class Meta:
         verbose_name = "imóvel"
@@ -123,6 +126,19 @@ class Imovel(models.Model):
 
     def __str__(self):
         return self.titulo
+
+    @property
+    def vence_em(self):
+        return self.renovado_em + timezone.timedelta(days=DIAS_VALIDADE)
+
+    @property
+    def expirado(self):
+        return timezone.now() >= self.vence_em
+
+    @staticmethod
+    def limite_ativos():
+        """Anúncios renovados depois deste momento ainda estão no ar."""
+        return timezone.now() - timezone.timedelta(days=DIAS_VALIDADE)
 
     def as_json(self):
         num = lambda v: float(v) if v is not None else None  # noqa: E731
@@ -151,6 +167,8 @@ class Imovel(models.Model):
             "video": self.video,
             "denuncias": self.denuncias,
             "created_at": self.created_at.isoformat(),
+            "vence_em": self.vence_em.isoformat(),
+            "expirado": self.expirado,
         }
 
 

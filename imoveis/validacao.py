@@ -1,5 +1,6 @@
 """Regras que antes ficavam só no navegador ou no Postgres do Supabase."""
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -28,16 +29,37 @@ def limpa_texto(v, maximo):
     return re.sub(r"\s+", " ", v).strip()[:maximo]
 
 
-def tem_telefone(texto):
-    """Mesma regra do app.js: acha números de 8 a 13 dígitos, inclusive escritos com O e l."""
+_NUM_PALAVRAS = {
+    "zero": "0", "um": "1", "uma": "1", "dois": "2", "duas": "2", "tres": "3", "quatro": "4", "cinco": "5",
+    "seis": "6", "meia": "6", "sete": "7", "oito": "8", "nove": "9",
+}
+
+
+def normaliza_numeros(texto):
+    """Desfaz truques para esconder telefone: emojis 9️⃣, dígitos de outras fontes (９, 𝟗),
+    números por extenso (nove um nove...), O no lugar de 0 e l no lugar de 1."""
+    t = unicodedata.normalize("NFKC", str(texto or ""))
+    t = re.sub("[\ufe0f\u20e3]", "", t)  # pedaços invisíveis dos emojis de número
+    t = "".join("0" if ch.isdecimal() and not ch.isascii() else ch for ch in t)  # só importa contar os dígitos
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
     palavras = []
-    for w in re.split(r"\s+", str(texto or "")):
-        d = len(re.findall(r"\d", w))
-        if d and d * 2 >= len(w):
-            w = re.sub(r"[Il|]", "1", re.sub(r"[oO]", "0", w))
+    for w in re.split(r"(\s+)", sem_acento):
+        k = re.sub(r"[^a-z]", "", w.lower())
+        if k in _NUM_PALAVRAS and not re.search(r"\d", w):
+            w = _NUM_PALAVRAS[k]
+        else:
+            d = len(re.findall(r"\d", w))
+            if d and d * 2 >= len(w):
+                w = re.sub(r"[Il|!]", "1", re.sub(r"[oO]", "0", w))
         palavras.append(w)
-    x = " ".join(palavras)
-    return any(8 <= len(so_digitos(r)) <= 13 for r in re.findall(r"[\d(][\d\s().\-]{6,}\d", x))
+    return "".join(palavras)
+
+
+def tem_telefone(texto):
+    """Acha números de 8 a 13 dígitos, mesmo separados por espaço, ponto, traço, _ ou *,
+    escritos por extenso ou com emoji. A mesma regra fica no app.js."""
+    x = normaliza_numeros(texto)
+    return any(8 <= len(so_digitos(r)) <= 13 for r in re.findall(r"[\d(+][\d\s().\-_*•·+]{6,}\d", x))
 
 
 def _dec(v, nome, obrigatorio=False, minimo=Decimal("0")):
@@ -111,7 +133,7 @@ def dados_imovel(d):
     if not titulo:
         raise Invalido("Falta o título.")
     descricao = str(d.get("descricao") or "").strip()[:4000]
-    if tem_telefone(descricao) or tem_telefone(titulo):
+    if tem_telefone(descricao) or tem_telefone(titulo) or tem_telefone(bairro):
         raise Invalido("Tire o número de telefone do texto. Não é permitido.")
     return {
         "finalidade": fin,

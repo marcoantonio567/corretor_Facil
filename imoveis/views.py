@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -76,7 +77,7 @@ def imoveis(request):
     if request.method == "POST":
         return publicar(request)
     c = corretor_de(request.user)
-    visivel = Q(denuncias__lt=DENUNCIAS_PARA_SAIR)
+    visivel = Q(denuncias__lt=DENUNCIAS_PARA_SAIR, renovado_em__gt=Imovel.limite_ativos())
     if c:
         visivel |= Q(corretor=c)
     qs = Imovel.objects.filter(visivel).prefetch_related("fotos")[:1000]
@@ -108,6 +109,22 @@ def imovel(request, pk):
         f.delete()  # apaga o arquivo também
     im.delete()
     return JsonResponse({"ok": True})
+
+
+@require_POST
+@precisa_login
+def renovar(request, pk=None):
+    """Renova por mais 30 dias um anúncio (ou, sem pk, todos) de quem está logado."""
+    c = corretor_de(request.user)
+    if not c:
+        return erro(403, "proibido", "Só quem anunciou pode renovar.")
+    qs = Imovel.objects.filter(corretor=c)
+    if pk is not None:
+        qs = qs.filter(pk=pk)
+        if not qs.exists():
+            return erro(403, "proibido", "Só quem anunciou pode renovar.")
+    qs.update(renovado_em=timezone.now())
+    return JsonResponse({"imoveis": [i.as_json() for i in qs.prefetch_related("fotos")]})
 
 
 @require_POST

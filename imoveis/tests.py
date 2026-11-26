@@ -2,11 +2,13 @@ import io
 import json
 import shutil
 import tempfile
+from datetime import timedelta
 
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 
 from .models import Corretor, Denuncia, Imovel
@@ -97,7 +99,8 @@ class ApiTests(TestCase):
 
     def test_limite_de_fotos(self):
         self.criar()
-        self.assertEqual(self.publicar(fotos=6).status_code, 400)
+        self.assertEqual(self.publicar(fotos=9).status_code, 400)
+        self.assertEqual(self.publicar(fotos=8).status_code, 201)
 
     def test_arquivo_que_nao_e_foto(self):
         self.criar()
@@ -133,6 +136,29 @@ class ApiTests(TestCase):
         # Some para o público, mas o dono continua vendo
         self.assertEqual(self.client_class().get("/api/imoveis/").json()["imoveis"], [])
         self.assertEqual(len(dono.get("/api/imoveis/").json()["imoveis"]), 1)
+
+    def test_anuncio_vence_em_30_dias_e_dono_renova(self):
+        self.criar()
+        pk = self.publicar().json()["imovel"]["id"]
+        Imovel.objects.filter(pk=pk).update(renovado_em=timezone.now() - timedelta(days=31))
+        self.assertEqual(self.client_class().get("/api/imoveis/").json()["imoveis"], [])
+        meus = self.client.get("/api/imoveis/").json()["imoveis"]
+        self.assertTrue(meus[0]["expirado"])
+        # outro corretor não renova
+        outro = self.client_class()
+        self.criar(email="o@x.com", creci="777", client=outro)
+        self.assertEqual(outro.post(f"/api/imoveis/{pk}/renovar/").status_code, 403)
+        r = self.client.post(f"/api/imoveis/{pk}/renovar/")
+        self.assertFalse(r.json()["imoveis"][0]["expirado"])
+        self.assertEqual(len(self.client_class().get("/api/imoveis/").json()["imoveis"]), 1)
+
+    def test_renovar_todos(self):
+        self.criar()
+        self.publicar()
+        self.publicar()
+        Imovel.objects.update(renovado_em=timezone.now() - timedelta(days=40))
+        self.assertEqual(len(self.client.post("/api/imoveis/renovar/").json()["imoveis"]), 2)
+        self.assertEqual(len(self.client_class().get("/api/imoveis/").json()["imoveis"]), 2)
 
     def test_contador_de_denuncias_nao_vem_do_site(self):
         self.criar()
@@ -188,3 +214,11 @@ class TelefoneTests(TestCase):
         self.assertTrue(tem_telefone("zap 9I 9888O-7777"))
         self.assertFalse(tem_telefone("Casa de 120 m², R$ 250.000"))
         self.assertFalse(tem_telefone(""))
+
+    def test_truques_para_esconder_telefone(self):
+        for t in ["nove um nove oito sete seis cinco quatro tres dois", "9️⃣1️⃣9️⃣8️⃣"
+                  "7️⃣6️⃣5️⃣4️⃣", "９１９８７６５４",
+                  "91_98765*4321", "+55 91 98765 4321"]:
+            self.assertTrue(tem_telefone(t), t)
+        for t in ["um quarto, dois banheiros e tres vagas", "Disponível desde 12/03/2025", "R$ 250.000,00"]:
+            self.assertFalse(tem_telefone(t), t)

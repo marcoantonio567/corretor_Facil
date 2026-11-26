@@ -183,3 +183,4 @@ textarea:focus{outline:0;border-color:var(--brand)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 input,select,textarea{font-size:max(16px,1em)}
+.tag.off{background:#5b5048;color:#fff}

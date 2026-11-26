@@ -80,12 +80,18 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Banco: DATABASE_URL (ex.: postgres://usuario:senha@host:5432/corretor) ou SQLite local.
+# Na Vercel cada requisição pode cair numa máquina nova: não reaproveita conexão
+# (use a URL do "pooler" do Supabase, porta 6543).
+NA_VERCEL = bool(os.environ.get("VERCEL"))
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
+        conn_max_age=0 if NA_VERCEL else 600,
+        ssl_require=bool(os.environ.get("DATABASE_URL", "").startswith("postgres")),
     )
 }
+if NA_VERCEL:
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 # PBKDF2 para senhas novas. O bcrypt aceita as senhas importadas do Supabase;
 # no primeiro login o Django troca sozinho para PBKDF2.
@@ -118,11 +124,36 @@ STORAGES = {
     },
 }
 
+# Arquivos no Supabase Storage (obrigatório na Vercel, que apaga o que é salvo em disco).
+# Bucket "fotos" público para as fotos dos imóveis; bucket "carteirinhas" privado.
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+if SUPABASE_URL and os.environ.get("SUPABASE_S3_ACCESS_KEY_ID"):
+    _s3 = {
+        "endpoint_url": f"{SUPABASE_URL}/storage/v1/s3",
+        "region_name": os.environ.get("SUPABASE_S3_REGION", "sa-east-1"),
+        "access_key": os.environ["SUPABASE_S3_ACCESS_KEY_ID"],
+        "secret_key": os.environ.get("SUPABASE_S3_SECRET_ACCESS_KEY", ""),
+        "addressing_style": "path",
+        "signature_version": "s3v4",
+        "file_overwrite": False,
+        "default_acl": None,
+    }
+    _host = SUPABASE_URL.split("://", 1)[-1]
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**_s3, "bucket_name": "fotos", "querystring_auth": False,
+                    "custom_domain": f"{_host}/storage/v1/object/public/fotos"},
+    }
+    STORAGES["privado"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**_s3, "bucket_name": "carteirinhas", "querystring_auth": True},
+    }
+
 # Fotos dos imóveis (públicas).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
 # Serve /media/ pelo próprio Django. Em produção com nginx, deixe 0 e sirva a pasta pelo nginx.
-SERVE_MEDIA = env_bool("DJANGO_SERVE_MEDIA", True)
+SERVE_MEDIA = env_bool("DJANGO_SERVE_MEDIA", "privado" not in STORAGES)
 
 # Fotos das carteirinhas do CRECI (privadas: nunca ficam em /media/).
 PRIVATE_MEDIA_ROOT = Path(os.environ.get("DJANGO_PRIVATE_MEDIA_ROOT", BASE_DIR / "privado"))

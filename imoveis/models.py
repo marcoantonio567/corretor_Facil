@@ -15,7 +15,11 @@ UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC S
 
 
 def armazenamento_privado():
-    """Pasta fora de /media/: a carteirinha do CRECI nunca fica pública."""
+    """Fora de /media/: a carteirinha do CRECI nunca fica pública.
+    Com Supabase configurado vai para o bucket privado; senão, para uma pasta local."""
+    if "privado" in settings.STORAGES:
+        from django.core.files.storage import storages
+        return storages["privado"]
     return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
 
 

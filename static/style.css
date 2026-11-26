@@ -181,3 +181,5 @@ textarea:focus{outline:0;border-color:var(--brand)}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,select,textarea{font-size:max(16px,1em)}

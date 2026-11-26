@@ -31,7 +31,7 @@ let CORR=[],IM=[],me=null,user=null,loaded=false,lastLoad=0,authMode='entrar',af
 const COLORS=['#e04a22','#0a6870','#8a5a1f','#2b5fb3','#2f7d4f','#9b3f6b'];
 const colorOf=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
 const rowIm=r=>({id:r.id,c:r.corretor_id,tipo:r.tipo,bairro:r.bairro,preco:+r.preco,quartos:r.quartos||0,suites:r.suites||0,banheiros:r.banheiros||0,vagas:r.vagas||0,area:+r.area||0,frente:r.frente!=null?+r.frente:null,fundo:r.fundo!=null?+r.fundo:null,esquina:!!r.esquina,doc:r.doc||'',mob:r.mob||'',extras:r.extras||[],titulo:r.titulo,desc:r.descricao||'',fotos:r.fotos||[],vsrc:r.video||null,fin:r.finalidade||'venda',cond:r.condicao||'',den:r.denuncias||0});
-async function loadAll(){try{const [a,b]=await Promise.all([api('GET','imoveis/'),api('GET','corretores/')]);if(!a.ok||!b.ok)throw new Error(a.erro||b.erro);IM=a.data.imoveis.map(rowIm);CORR=b.data.corretores.map(c=>({...c,cor:colorOf(c.id)}));if(me)me=CORR.find(c=>c.id===me.id)||me;lastLoad=Date.now()}catch(e){console.error(e);toast('Não consegui carregar os anúncios. Confira a internet.')}loaded=true}
+async function loadAll(tries=3){try{const [a,b]=await Promise.all([api('GET','imoveis/'),api('GET','corretores/')]);if(!a.ok||!b.ok)throw new Error(a.erro||b.erro);IM=a.data.imoveis.map(rowIm);CORR=b.data.corretores.map(c=>({...c,cor:colorOf(c.id)}));if(me)me=CORR.find(c=>c.id===me.id)||me;lastLoad=Date.now()}catch(e){console.error(e);if(tries>1){await new Promise(r=>setTimeout(r,1500));return loadAll(tries-1)}}loaded=true}
 const fav=new Set(store.get('fav',[]));
 const F={q:'',tipo:'',fin:'',cond:'',menu:'',max:0,quartos:0,banheiros:0,vagas:0,mob:'',extras:[],salvos:false,ord:'rel'};
 let cq='',navs=0,fotosMem=[];
@@ -89,7 +89,7 @@ const shareBtn=(kind,id,label,cls)=>`<button class="${cls}" data-act="share" dat
 const favBtn=(id,cls)=>`<button class="${cls} ${fav.has(id)?'on':''}" data-fav="${id}" aria-label="Salvar imóvel" aria-pressed="${fav.has(id)}">${ic('heart',22)}</button>`;
 const ext=n=>n>=1e6?`${(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})} ${n>=2e6?'milhões':'milhão'} de reais`:n>=1000?`${Math.round(n/1000)} mil reais`:`${n} reais`;
 
-function card(im,prev){const c=im._c||corr(im.c)||{nome:'Corretor',creci:'',cor:'#999',fone:''};return `<article class="card"><div class="ph">${cover(im)}${im.fin==='aluguel'?'<span class="tag">Aluguel</span>':im.cond==='novo'?'<span class="tag">Novo</span>':im.mob==='sim'?'<span class="tag">Mobiliado</span>':im.tipo==='lote'?`<span class="tag">${fmtn(im.area)} m²</span>`:''}${prev?'':favBtn(im.id,'fav')}</div><div class="cb">${prev?`<span class="price">${brlP(im)}</span>`:`<a class="stretch" href="#imovel-${im.id}"><span class="price">${brlP(im)}</span></a>`}<div class="ti">${esc(im.titulo)}</div><div class="loc">${ic('pin',16)} ${esc(im.bairro)}, Castanhal</div><div class="specs">${specs(im).map(([i,n,l])=>`<span>${ic(i,18)} ${n} ${l}</span>`).join('')}</div><div class="by">${av(c,30)}<span>${esc(c.nome)}</span>${ver(c)}</div></div></article>`}
+function card(im,prev){const c=im._c||corr(im.c)||{nome:'Corretor',creci:'',cor:'#999',fone:''};return `<article class="card"><div class="ph">${cover(im)}${im.fin==='aluguel'?'<span class="tag">Aluguel</span>':im.cond==='novo'?'<span class="tag">Novo</span>':im.mob==='sim'?'<span class="tag">Mobiliado</span>':im.tipo==='lote'?`<span class="tag">${fmtn(im.area)} m²</span>`:''}${prev?'':favBtn(im.id,'fav')}</div><div class="cb">${prev?`<span class="price">${brlP(im)}</span>`:`<a class="stretch" href="#imovel-${im.id}"><span class="price">${brlP(im)}</span></a>`}<div class="ti">${esc(im.titulo)}</div><div class="loc">${ic('pin',16)} ${esc(im.bairro)}, Castanhal</div><div class="specs">${specs(im).filter(x=>x[0]!=='car').map(([i,n,l])=>`<span>${ic(i,18)} ${n} ${l}</span>`).join('')}</div></div></article>`}
 
 /* ---------- início / busca ---------- */
 function match(im){
@@ -347,3 +347,4 @@ async function init(){
 }
 init();
 }
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));

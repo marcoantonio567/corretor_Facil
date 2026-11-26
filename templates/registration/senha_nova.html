@@ -1,0 +1,21 @@
+{% extends "registration/base_conta.html" %}
+{% block titulo %}Criar senha nova — Corretor Fácil{% endblock %}
+{% block conteudo %}
+{% if validlink %}
+<h2>Criar senha nova</h2>
+<form method="post">{% csrf_token %}
+  <label class="lb" for="id_new_password1">Senha nova</label>
+  <label class="field"><input id="id_new_password1" name="new_password1" type="password" autocomplete="new-password" placeholder="Pelo menos 6 letras ou números" required></label>
+  <label class="lb" for="id_new_password2">Repita a senha nova</label>
+  <label class="field"><input id="id_new_password2" name="new_password2" type="password" autocomplete="new-password" required></label>
+  {% for e in form.non_field_errors %}<p class="err">{{ e }}</p>{% endfor %}
+  {% for e in form.new_password1.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  {% for e in form.new_password2.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  <button class="btn pri full mt" type="submit">Salvar senha nova</button>
+</form>
+{% else %}
+<h2>Esse link não vale mais</h2>
+<p class="help">O link já foi usado ou passou do prazo. Peça outro em "Esqueci minha senha".</p>
+<a class="btn pri full mt" href="/#anunciar">Voltar para o site</a>
+{% endif %}
+{% endblock %}

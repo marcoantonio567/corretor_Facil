@@ -1,0 +1,15 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block titulo %}Corretor Fácil{% endblock %}</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'style.css' %}">
+<style>.err{color:#b42318;font-weight:700;margin:8px 0 0}.err:empty{display:none}</style>
+</head>
+<body class="focus">
+<header class="top"><div class="in"><a class="logo" href="/#imoveis"><span>Corretor Fácil<small>Comprar e vender agora ficou fácil</small></span></a></div></header>
+<main id="app"><div class="wz">{% block conteudo %}{% endblock %}</div></main>
+</body>
+</html>

@@ -188,6 +188,59 @@ class ApiTests(TestCase):
         r = c.post("/api/auth/entrar/", {"email": "a", "senha": "b"}, content_type="application/json")
         self.assertEqual(r.status_code, 403)
 
+    def test_area_do_terreno(self):
+        self.criar()
+        r = self.publicar({**DADOS, "area_terreno": "300"})
+        self.assertEqual(r.json()["imovel"]["area_terreno"], 300.0)
+        r = self.publicar({**DADOS, "tipo": "apto", "area_terreno": "300"})
+        self.assertIsNone(r.json()["imovel"]["area_terreno"])
+        lote = {**DADOS, "tipo": "lote", "frente": 12, "fundo": 30}
+        self.assertEqual(self.publicar(lote).json()["imovel"]["area_terreno"], 360.0)
+        self.assertEqual(self.publicar({**DADOS, "area_terreno": "abc"}).status_code, 400)
+
+    def test_dono_edita_anuncio_e_fotos(self):
+        self.criar()
+        im = self.publicar(fotos=3).json()["imovel"]
+        a, b, c = im["foto_ids"]
+        r = self.client.post(f"/api/imoveis/{im['id']}/", {
+            "dados": json.dumps({**DADOS, "preco": 199000, "area_terreno": 250, "fotos_ordem": ["n0", c, a]}),
+            "fotos": [jpg()],
+        })
+        self.assertEqual(r.status_code, 200, r.content)
+        novo = r.json()["imovel"]
+        self.assertEqual(novo["preco"], 199000.0)
+        self.assertEqual(novo["area_terreno"], 250.0)
+        self.assertEqual(len(novo["foto_ids"]), 3)
+        self.assertEqual(novo["foto_ids"][1:], [c, a])
+        self.assertNotIn(b, novo["foto_ids"])
+        # foto de outro anúncio não pode ser roubada
+        outro = self.publicar().json()["imovel"]
+        r = self.client.post(f"/api/imoveis/{im['id']}/", {
+            "dados": json.dumps({**DADOS, "fotos_ordem": [outro["foto_ids"][0]]}),
+        })
+        self.assertEqual(r.status_code, 400)
+        # sem fotos_ordem, mantém as fotos
+        r = self.client.post(f"/api/imoveis/{im['id']}/", {"dados": json.dumps(DADOS)})
+        self.assertEqual(len(r.json()["imovel"]["foto_ids"]), 3)
+
+    def test_so_dono_edita(self):
+        self.criar()
+        pk = self.publicar().json()["imovel"]["id"]
+        self.client.post("/api/auth/sair/")
+        self.assertEqual(self.client.post(f"/api/imoveis/{pk}/", {"dados": json.dumps(DADOS)}).status_code, 401)
+        self.criar(email="b@x.com", creci="222")
+        r = self.client.post(f"/api/imoveis/{pk}/", {"dados": json.dumps({**DADOS, "preco": 1})})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(Imovel.objects.get(pk=pk).preco, 250000)
+
+    def test_edicao_respeita_limite_e_telefone(self):
+        self.criar()
+        pk = self.publicar(fotos=8).json()["imovel"]["id"]
+        r = self.client.post(f"/api/imoveis/{pk}/", {"dados": json.dumps(DADOS), "fotos": [jpg()]})
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post(f"/api/imoveis/{pk}/", {"dados": json.dumps({**DADOS, "descricao": "zap 91 98888-7777"})})
+        self.assertEqual(r.status_code, 400)
+
 
 class ImportacaoTests(TestCase):
     def test_creci_em_texto_livre(self):

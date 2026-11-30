@@ -98,9 +98,45 @@ def publicar(request):
     return JsonResponse({"imovel": im.as_json()}, status=201)
 
 
-@require_http_methods(["DELETE"])
-@precisa_login
+@require_http_methods(["POST", "DELETE"])
 def imovel(request, pk):
+    if request.method == "POST":
+        return editar(request, pk)
+    return excluir(request, pk)
+
+
+@precisa_verificado
+def editar(request, pk):
+    """Quem anunciou pode mudar qualquer informação e as fotos do anúncio."""
+    im = get_object_or_404(Imovel, pk=pk)
+    if im.corretor_id != request.corretor.id:
+        return erro(403, "proibido", "Só quem anunciou pode editar.")
+    existentes = {f.id: f for f in im.fotos.all()}
+    try:
+        bruto = json.loads(request.POST.get("dados") or "{}")
+        dados = v.dados_imovel(bruto)
+        novas = v.fotos(request.FILES.getlist("fotos"))
+        ordem = v.ordem_fotos(bruto.get("fotos_ordem"), existentes, len(novas))
+    except ValueError as e:  # inclui v.Invalido e JSON quebrado
+        return erro(400, "invalido", str(e) if isinstance(e, v.Invalido) else "Dados inválidos.")
+    mantidas = {x for tipo, x in ordem if tipo == "id"}
+    with transaction.atomic():
+        for k, val in dados.items():
+            setattr(im, k, val)
+        im.save()
+        for pos, (tipo, x) in enumerate(ordem):
+            if tipo == "id":
+                Foto.objects.filter(pk=x).update(ordem=pos)
+            else:
+                Foto.objects.create(imovel=im, imagem=novas[x], ordem=pos)
+        for fid, f in existentes.items():
+            if fid not in mantidas:
+                f.delete()  # apaga o arquivo também
+    return JsonResponse({"imovel": im.as_json()})
+
+
+@precisa_login
+def excluir(request, pk):
     im = get_object_or_404(Imovel, pk=pk)
     c = corretor_de(request.user)
     if not c or im.corretor_id != c.id:

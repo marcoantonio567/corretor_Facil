@@ -95,6 +95,7 @@ class Imovel(models.Model):
     banheiros = models.PositiveSmallIntegerField(default=0)
     vagas = models.PositiveSmallIntegerField(default=0)
     area = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    area_terreno = models.DecimalField("Área do terreno", max_digits=12, decimal_places=2, null=True, blank=True)
     frente = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fundo = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     esquina = models.BooleanField(default=False)
@@ -142,6 +143,7 @@ class Imovel(models.Model):
 
     def as_json(self):
         num = lambda v: float(v) if v is not None else None  # noqa: E731
+        fotos = list(self.fotos.all())
         return {
             "id": self.id,
             "corretor_id": str(self.corretor_id),
@@ -155,6 +157,7 @@ class Imovel(models.Model):
             "banheiros": self.banheiros,
             "vagas": self.vagas,
             "area": num(self.area),
+            "area_terreno": num(self.area_terreno),
             "frente": num(self.frente),
             "fundo": num(self.fundo),
             "esquina": self.esquina,
@@ -163,7 +166,8 @@ class Imovel(models.Model):
             "extras": self.extras or [],
             "titulo": self.titulo,
             "descricao": self.descricao,
-            "fotos": [f.imagem.url for f in self.fotos.all()],
+            "fotos": [f.imagem.url for f in fotos],
+            "foto_ids": [f.id for f in fotos],
             "video": self.video,
             "denuncias": self.denuncias,
             "created_at": self.created_at.isoformat(),

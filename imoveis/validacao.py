@@ -118,6 +118,13 @@ def dados_imovel(d):
         area = _dec(d.get("area"), "área", obrigatorio=True)
         if area <= 0:
             raise Invalido("Escreva o tamanho do imóvel.")
+    # Área do terreno: no lote é a própria área; apartamento e kitnet não têm terreno próprio.
+    if tipo == "lote":
+        area_terreno = area
+    elif tipo in ("apto", "kitnet"):
+        area_terreno = None
+    else:
+        area_terreno = _dec(d.get("area_terreno"), "área do terreno") or None
     mob = d.get("mob") or None
     if tipo == "lote":
         mob = None
@@ -146,6 +153,7 @@ def dados_imovel(d):
         "banheiros": _int(d.get("banheiros"), "banheiros"),
         "vagas": _int(d.get("vagas"), "vagas"),
         "area": area,
+        "area_terreno": area_terreno,
         "frente": frente,
         "fundo": fundo,
         "esquina": bool(d.get("esquina")),
@@ -178,6 +186,33 @@ def fotos(lista):
     if len(lista) > MAX_FOTOS:
         raise Invalido(f"O limite é de {MAX_FOTOS} fotos por imóvel.")
     return [imagem(f) for f in lista]
+
+
+def ordem_fotos(ordem, ids_existentes, novas):
+    """Na edição, diz a ordem final das fotos: o id de uma foto que já existe ou "n0", "n1"...
+    para as fotos novas enviadas. Fotos antigas fora da lista são apagadas."""
+    if ordem is None:
+        ordem = list(ids_existentes) + [f"n{i}" for i in range(novas)]
+    if not isinstance(ordem, list):
+        raise Invalido("Fotos inválidas.")
+    final, vistos = [], set()
+    for item in ordem:
+        if isinstance(item, int) and not isinstance(item, bool) and item in ids_existentes:
+            chave = ("id", item)
+        elif isinstance(item, str) and re.fullmatch(r"n\d{1,2}", item) and int(item[1:]) < novas:
+            chave = ("novo", int(item[1:]))
+        else:
+            raise Invalido("Fotos inválidas.")
+        if chave in vistos:
+            raise Invalido("Fotos inválidas.")
+        vistos.add(chave)
+        final.append(chave)
+    for i in range(novas):  # foto nova que ficou fora da lista vai para o fim
+        if ("novo", i) not in vistos:
+            final.append(("novo", i))
+    if len(final) > MAX_FOTOS:
+        raise Invalido(f"O limite é de {MAX_FOTOS} fotos por imóvel.")
+    return final
 
 
 def perfil(post):
